@@ -198,7 +198,7 @@ function initSmoothScroll() {
 }
 
 /* ========================================================================
-   7. DROPDOWN MENUS (Mobile)
+   7. DROPDOWN MENUS (Click-to-Open & Stay Open, Click to Close)
    ======================================================================== */
 function initDropdowns() {
   const dropdowns = document.querySelectorAll('.nav-dropdown');
@@ -207,12 +207,90 @@ function initDropdowns() {
     const trigger = dropdown.querySelector('.dropdown-trigger');
     if (!trigger) return;
 
+    // Click / Press (Click to Open & Pin, Click again to Close)
     trigger.addEventListener('click', (e) => {
-      if (window.innerWidth <= 768) {
-        e.preventDefault();
-        dropdown.classList.toggle('open');
+      e.preventDefault();
+      e.stopPropagation();
+
+      const isAlreadyOpen = dropdown.classList.contains('open');
+
+      // Close all dropdowns and nested submenus across the navbar
+      dropdowns.forEach(other => {
+        other.classList.remove('open');
+        other.querySelectorAll('.dropdown-nested-group.open').forEach(g => {
+          g.classList.remove('open');
+          const b = g.querySelector('.dropdown-nested-toggle');
+          if (b) b.setAttribute('aria-expanded', 'false');
+        });
+      });
+
+      // If it wasn't already open, open it now (stays open until clicked again or outside)
+      if (!isAlreadyOpen) {
+        dropdown.classList.add('open');
       }
     });
+  });
+
+  // Nested Submenus (Click heading to expand suboptions flyout)
+  const nestedToggles = document.querySelectorAll('.dropdown-nested-toggle');
+  nestedToggles.forEach(toggle => {
+    toggle.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+
+      const group = toggle.closest('.dropdown-nested-group');
+      if (!group) return;
+
+      const isAlreadyOpen = group.classList.contains('open');
+      const parentMenu = group.closest('.dropdown-menu');
+
+      // Close other nested groups immediately so only one flyout is open at a time
+      if (parentMenu) {
+        parentMenu.querySelectorAll('.dropdown-nested-group.open').forEach(otherGroup => {
+          if (otherGroup !== group) {
+            otherGroup.classList.remove('open');
+            const otherBtn = otherGroup.querySelector('.dropdown-nested-toggle');
+            if (otherBtn) otherBtn.setAttribute('aria-expanded', 'false');
+          }
+        });
+      }
+
+      if (isAlreadyOpen) {
+        group.classList.remove('open');
+        toggle.setAttribute('aria-expanded', 'false');
+      } else {
+        group.classList.add('open');
+        toggle.setAttribute('aria-expanded', 'true');
+      }
+    });
+  });
+
+  // Close ALL open dropdowns when clicking anywhere else on the screen
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('.nav-dropdown')) {
+      dropdowns.forEach(dropdown => {
+        dropdown.classList.remove('open');
+        dropdown.querySelectorAll('.dropdown-nested-group.open').forEach(openGroup => {
+          openGroup.classList.remove('open');
+          const btn = openGroup.querySelector('.dropdown-nested-toggle');
+          if (btn) btn.setAttribute('aria-expanded', 'false');
+        });
+      });
+    }
+  });
+
+  // Also close dropdowns when Escape key is pressed
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      dropdowns.forEach(dropdown => {
+        dropdown.classList.remove('open');
+        dropdown.querySelectorAll('.dropdown-nested-group.open').forEach(openGroup => {
+          openGroup.classList.remove('open');
+          const btn = openGroup.querySelector('.dropdown-nested-toggle');
+          if (btn) btn.setAttribute('aria-expanded', 'false');
+        });
+      });
+    }
   });
 }
 
