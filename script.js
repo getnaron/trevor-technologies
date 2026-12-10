@@ -479,7 +479,18 @@ async function loadAssociatedCompanies() {
    12. INTERACTIVE IMAGE SLIDERS (Product Cards & Gallery)
    ======================================================================== */
 function initImageSliders() {
-  document.querySelectorAll('.card-slider-container, .split-gallery-container').forEach(slider => {
+  const sliders = document.querySelectorAll('.card-slider-container, .split-gallery-container');
+
+  function pickRandomDifferentIndex(count, excludeIndex) {
+    if (count <= 1) return 0;
+    const candidates = [];
+    for (let i = 0; i < count; i++) {
+      if (i !== excludeIndex) candidates.push(i);
+    }
+    return candidates[Math.floor(Math.random() * candidates.length)];
+  }
+
+  sliders.forEach((slider, sliderIdx) => {
     const isGallery = slider.classList.contains('split-gallery-container');
     const slideClass = isGallery ? '.split-gallery-slide' : '.card-slide';
     const dotClass = isGallery ? '.gallery-dot' : '.card-dot';
@@ -489,7 +500,21 @@ function initImageSliders() {
     const nextBtn = slider.querySelector(isGallery ? '.split-gallery-btn.next' : '.card-slider-btn.next');
 
     if (!slides.length) return;
+
+    const storageKey = `trevor_slider_${window.location.pathname}_${sliderIdx}`;
+    let lastShownIndex = -1;
+    try {
+      const saved = sessionStorage.getItem(storageKey);
+      if (saved !== null && !Number.isNaN(parseInt(saved, 10))) {
+        lastShownIndex = parseInt(saved, 10);
+      }
+    } catch (_) {
+      // Ignore storage access errors in restricted modes
+    }
+
     let currentIndex = 0;
+    let autoTimer = null;
+    let isHovered = false;
 
     function goToSlide(index) {
       if (index < 0) index = slides.length - 1;
@@ -502,13 +527,62 @@ function initImageSliders() {
       dots.forEach((dot, i) => {
         dot.classList.toggle('active', i === currentIndex);
       });
+
+      try {
+        sessionStorage.setItem(storageKey, String(currentIndex));
+      } catch (_) {
+        // Ignore storage errors
+      }
     }
+
+    // Start on a random image (different from the previous load when possible)
+    if (slides.length > 1) {
+      const initialIndex = pickRandomDifferentIndex(slides.length, lastShownIndex);
+      goToSlide(initialIndex);
+    }
+
+    // Staggered random auto-rotation so each card/section cycles independently
+    const intervalMs = 4500 + Math.floor(Math.random() * 2500);
+
+    function startAutoRotate() {
+      if (slides.length <= 1) return;
+      stopAutoRotate();
+      autoTimer = setInterval(() => {
+        if (!isHovered && !document.hidden) {
+          goToSlide(pickRandomDifferentIndex(slides.length, currentIndex));
+        }
+      }, intervalMs);
+    }
+
+    function stopAutoRotate() {
+      if (autoTimer) {
+        clearInterval(autoTimer);
+        autoTimer = null;
+      }
+    }
+
+    function resetAutoRotate() {
+      if (!isHovered) {
+        startAutoRotate();
+      }
+    }
+
+    slider.addEventListener('mouseenter', () => {
+      isHovered = true;
+      stopAutoRotate();
+    });
+
+    slider.addEventListener('mouseleave', () => {
+      isHovered = false;
+      startAutoRotate();
+    });
 
     if (nextBtn) {
       nextBtn.addEventListener('click', (e) => {
         e.preventDefault();
         e.stopPropagation();
         goToSlide(currentIndex + 1);
+        resetAutoRotate();
       });
     }
 
@@ -517,6 +591,7 @@ function initImageSliders() {
         e.preventDefault();
         e.stopPropagation();
         goToSlide(currentIndex - 1);
+        resetAutoRotate();
       });
     }
 
@@ -525,6 +600,7 @@ function initImageSliders() {
         e.preventDefault();
         e.stopPropagation();
         goToSlide(i);
+        resetAutoRotate();
       });
     });
 
@@ -537,6 +613,7 @@ function initImageSliders() {
       startX = e.touches[0].clientX;
       startY = e.touches[0].clientY;
       isSwiping = true;
+      stopAutoRotate();
     }, { passive: true });
 
     slider.addEventListener('touchend', (e) => {
@@ -555,7 +632,10 @@ function initImageSliders() {
           goToSlide(currentIndex - 1);
         }
       }
+      resetAutoRotate();
     }, { passive: true });
+
+    startAutoRotate();
   });
 }
 
